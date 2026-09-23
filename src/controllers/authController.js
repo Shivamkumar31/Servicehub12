@@ -1,5 +1,6 @@
 const { OAuth2Client } = require("google-auth-library");
 const User = require("../models/User");
+const WorkerProfile = require("../models/WorkerProfile");
 const { hashPassword, comparePassword } = require("../utils/password");
 const { signToken } = require("../utils/jwt");
 const { ok, fail } = require("../utils/response");
@@ -10,7 +11,7 @@ const { GOOGLE_CLIENT_ID } = require("../config/env");
 const googleClient = GOOGLE_CLIENT_ID ? new OAuth2Client(GOOGLE_CLIENT_ID) : null;
 
 const issueSession = (user) => {
-  const token = signToken({ userId: user._id.toString(), roles: user.roles });
+  const token = signToken({ userId: user._id.toString(), role: user.role });
   return { token, user: user.toSafeJSON() };
 };
 
@@ -34,11 +35,13 @@ exports.register = asyncHandler(async (req, res) => {
     name,
     email: email.toLowerCase(),
     passwordHash,
-    address: address || "",
-    location:
-      lat !== undefined && lng !== undefined
-        ? { type: "Point", coordinates: [Number(lng), Number(lat)] }
-        : undefined,
+    customerProfile: {
+      address: address || "",
+      location:
+        lat !== undefined && lng !== undefined
+          ? { type: "Point", coordinates: [Number(lng), Number(lat)] }
+          : undefined,
+    },
   });
 
   return ok(res, issueSession(user), 201);
@@ -112,7 +115,7 @@ exports.requestOtp = asyncHandler(async (req, res) => {
 });
 
 // POST /api/v1/auth/otp/verify  { phone, otp, name? }
-// If no account exists for this phone yet, one is created (roles: ["USER"]).
+// If no account exists for this phone yet, one is created as a customer.
 exports.verifyOtp = asyncHandler(async (req, res) => {
   const { phone, otp, name } = req.body;
   if (!phone || !otp) return fail(res, "phone and otp are required");
@@ -120,11 +123,11 @@ exports.verifyOtp = asyncHandler(async (req, res) => {
   const valid = otpStore.verifyOtp(phone, otp);
   if (!valid) return fail(res, "Invalid or expired OTP", 401);
 
-  let user = await User.findOne({ phone });
+  let user = await User.findOne({ "customerProfile.phone": phone });
   if (!user) {
     user = await User.create({
       name: name || `User-${phone.slice(-4)}`,
-      phone,
+      customerProfile: { phone },
       isPhoneVerified: true,
     });
   } else if (!user.isPhoneVerified) {
@@ -141,5 +144,15 @@ exports.verifyOtp = asyncHandler(async (req, res) => {
 exports.me = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user.id);
   if (!user) return fail(res, "User not found", 404);
-  return ok(res, { user: user.toSafeJSON() });
+  const safeUser = user.toSafeJSON();
+  const workerProfile = await WorkerProfile.findOne({ userId: user._id }).populate(
+    "serviceCategory",
+    "name slug icon"
+  );
+  return ok(res, {
+    user: {
+      ...safeUser,
+      workerProfile: workerProfile || null,
+    },
+  });
 });

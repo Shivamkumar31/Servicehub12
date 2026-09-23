@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const ctrl = require("../controllers/bookingController");
-const { authenticate } = require("../middleware/auth");
+const { authenticate, requireApprovedWorker } = require("../middleware/auth");
 const { requireRole } = require("../middleware/role");
 
 /**
@@ -34,7 +34,7 @@ const { requireRole } = require("../middleware/role");
  *     responses:
  *       201: { description: Booking created (status PENDING) }
  */
-router.post("/", authenticate, requireRole("USER"), ctrl.createBooking);
+router.post("/", authenticate, requireRole("customer"), ctrl.createBooking);
 
 /**
  * @swagger
@@ -46,7 +46,7 @@ router.post("/", authenticate, requireRole("USER"), ctrl.createBooking);
  *     responses:
  *       200: { description: My bookings }
  */
-router.get("/my", authenticate, requireRole("USER"), ctrl.getMyBookings);
+router.get("/my", authenticate, requireRole("customer"), ctrl.getMyBookings);
 
 /**
  * @swagger
@@ -88,7 +88,7 @@ router.get("/:id", authenticate, ctrl.getBookingById);
  *     responses:
  *       200: { description: Updated booking }
  */
-router.patch("/:id/status", authenticate, requireRole("WORKER"), ctrl.updateBookingStatus);
+router.patch("/:id/status", authenticate, requireApprovedWorker, ctrl.updateBookingStatus);
 
 /**
  * @swagger
@@ -105,6 +105,6 @@ router.patch("/:id/status", authenticate, requireRole("WORKER"), ctrl.updateBook
  *     responses:
  *       200: { description: Cancelled booking }
  */
-router.patch("/:id/cancel", authenticate, requireRole("USER"), ctrl.cancelBooking);
+router.patch("/:id/cancel", authenticate, requireRole("customer"), ctrl.cancelBooking);
 
 module.exports = router;

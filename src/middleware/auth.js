@@ -1,5 +1,6 @@
 const { verifyToken } = require("../utils/jwt");
 const User = require("../models/User");
+const WorkerProfile = require("../models/WorkerProfile");
 const { fail } = require("../utils/response");
 
 /**
@@ -18,9 +19,7 @@ const authenticate = async (req, res, next) => {
 
     const decoded = verifyToken(token);
 
-    const user = await User.findById(decoded.userId).select(
-      "roles isActive workerProfile.verification.status"
-    );
+    const user = await User.findById(decoded.userId).select("role isActive");
 
     if (!user || !user.isActive) {
       return fail(res, "Account not found or deactivated", 401);
@@ -28,8 +27,8 @@ const authenticate = async (req, res, next) => {
 
     req.user = {
       id: user._id.toString(),
-      roles: user.roles,
-      workerVerificationStatus: user.workerProfile?.verification?.status || null,
+      _id: user._id.toString(),
+      role: user.role,
     };
 
     next();
@@ -38,4 +37,19 @@ const authenticate = async (req, res, next) => {
   }
 };
 
-module.exports = { authenticate };
+const requireApprovedWorker = async (req, res, next) => {
+  try {
+    if (!req.user) return fail(res, "Not authenticated", 401);
+    const profile = await WorkerProfile.findOne({
+      userId: req.user.id,
+      status: "approved",
+    });
+    if (!profile) return fail(res, "Approved worker access required", 403);
+    req.workerProfile = profile;
+    next();
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports = { authenticate, requireApprovedWorker };

@@ -1,8 +1,8 @@
 # ServiceHub Backend v2 (MongoDB + JWT + Role-based)
 
 Rebuild of the old JSON-file backend into a proper production-style structure:
-MongoDB (Mongoose), JWT auth, strict USER/WORKER/ADMIN role boundaries, geospatial
-worker search, Cloudinary uploads, Swagger docs.
+MongoDB (Mongoose), JWT auth, customer/admin roles, separate WorkerProfile
+records with admin verification, worker search, Cloudinary uploads, Swagger docs.
 
 ## 1. Setup
 
@@ -47,17 +47,16 @@ route grouped by folder (Auth / Categories / Workers / Bookings / Admin) with
    response into the collection variable `userToken`.
 2. **List categories** → `GET /categories` → copy a category `_id` into
    `categoryId`. (Run `npm run seed:categories` first if this is empty.)
-3. **Apply as worker** → `POST /workers/apply` (as the same logged-in user, using
-   `userToken`) → this adds the `WORKER` role to your account, status `PENDING`.
-   Response returns the same account with `workerProfile` filled in — copy the
-   user `_id` into `workerId`.
+3. **Apply as worker** → `POST /workers/apply` (as the same logged-in customer,
+   using `userToken`) → this creates one separate `WorkerProfile` with status
+   `pending`. The user remains a customer.
 4. Since there's no admin yet, **manually promote yourself to admin** for testing
    (see "Creating your first admin" below), then get an `adminToken` by logging in
    again after promotion.
 5. **Verify the worker** → `PATCH /admin/workers/{{workerId}}/verify` with
    `{"status": "VERIFIED"}` using `adminToken`.
-6. **Nearby workers** → `GET /workers/nearby?lat=..&lng=..` (public, no token) —
-   your verified worker should now show up sorted by distance.
+6. **Nearby workers** → `GET /workers?lat=..&lng=..` (public, no token) —
+   approved and available workers show up sorted by distance.
 7. Log in as the worker's account again (or use a second registered account) and
    set `workerToken` — that's who accepts bookings.
 8. **Create booking** → `POST /bookings` using `userToken` (a *different* user
@@ -90,8 +89,10 @@ Then log in again — the new JWT will carry the `ADMIN` role.
   (`req.user.id`), never from params/body.
 - **Worker login**: was phone-number-only, no password/OTP — anyone knowing a
   phone number could "log in" as that worker. Now OTP-based (`/auth/otp/*`).
-- **Role boundary**: didn't exist. Now `authenticate` + `requireRole()` /
-  `requireVerifiedWorker` middleware guard every protected route.
+- **Role boundary**: didn't exist. Now users have only `customer` or `admin`;
+  `authenticate` + `requireAdmin` / `requireApprovedWorker` guard protected routes.
+- **Worker separation**: worker data is stored in a separate `WorkerProfile`
+  collection linked to the customer account by `userId`.
 - **Distance search**: was a manual Haversine loop over every worker in JS.
   Now MongoDB `2dsphere` index + `$geoNear`.
 - **Location entered twice**: booking now defaults to the user's saved profile

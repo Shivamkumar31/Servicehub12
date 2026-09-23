@@ -10,10 +10,11 @@ exports.getMe = asyncHandler(async (req, res) => {
 
 // PATCH /api/v1/users/me  { name, address }
 exports.updateMe = asyncHandler(async (req, res) => {
-  const { name, address } = req.body;
+  const { name, phone, address } = req.body;
   const update = {};
   if (name) update.name = name;
-  if (address) update.address = address;
+  if (phone !== undefined) update["customerProfile.phone"] = phone;
+  if (address !== undefined) update["customerProfile.address"] = address;
 
   const user = await User.findByIdAndUpdate(req.user.id, update, { new: true });
   return ok(res, { user: user.toSafeJSON() });
@@ -29,9 +30,12 @@ exports.updateMyLocation = asyncHandler(async (req, res) => {
   }
 
   const update = {
-    location: { type: "Point", coordinates: [Number(lng), Number(lat)] },
+    "customerProfile.location": {
+      type: "Point",
+      coordinates: [Number(lng), Number(lat)],
+    },
   };
-  if (address) update.address = address;
+  if (address) update["customerProfile.address"] = address;
 
   const user = await User.findByIdAndUpdate(req.user.id, update, { new: true });
   return ok(res, { user: user.toSafeJSON() });

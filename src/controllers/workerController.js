@@ -1,132 +1,117 @@
 const mongoose = require("mongoose");
 const User = require("../models/User");
+const WorkerProfile = require("../models/WorkerProfile");
 const Category = require("../models/Category");
 const { ok, fail } = require("../utils/response");
 const { asyncHandler } = require("../middleware/errorHandler");
 
-// POST /api/v1/workers/apply  (protected, any logged-in USER)
-// Adds a workerProfile to the SAME account + adds "WORKER" role, status PENDING.
-// Multer (Cloudinary) puts the uploaded file on req.file.
 exports.applyAsWorker = asyncHandler(async (req, res) => {
   const { categoryId, experience, description, address, lat, lng } = req.body;
-
   if (!categoryId || !address || lat === undefined || lng === undefined) {
     return fail(res, "categoryId, address, lat and lng are required");
   }
+  if (!mongoose.isValidObjectId(categoryId)) return fail(res, "Invalid category id");
 
-  const category = await Category.findById(categoryId);
-  if (!category || !category.isActive) {
-    return fail(res, "Invalid category", 400);
-  }
+  const existing = await WorkerProfile.findOne({ userId: req.user.id });
+  if (existing) return fail(res, "Worker profile already exists", 409);
 
-  const user = await User.findById(req.user.id);
-  if (!user) return fail(res, "User not found", 404);
+  const category = await Category.findOne({ _id: categoryId, isActive: true });
+  if (!category) return fail(res, "Invalid category", 400);
 
-  if (user.roles.includes("WORKER") && user.workerProfile?.verification?.status === "PENDING") {
-    return fail(res, "Worker application already pending review", 409);
-  }
-
-  user.roles = Array.from(new Set([...user.roles, "WORKER"]));
-  user.address = address;
-  user.location = { type: "Point", coordinates: [Number(lng), Number(lat)] };
-  user.workerProfile = {
-    category: category._id,
-    experience: Number(experience) || 0,
+  const profile = await WorkerProfile.create({
+    userId: req.user.id,
+    serviceCategory: category._id,
+    experienceYears: Number(experience) || 0,
     description: description || "",
-    photoUrl: req.file ? req.file.path : user.workerProfile?.photoUrl || null,
-    photoPublicId: req.file ? req.file.filename : user.workerProfile?.photoPublicId || null,
-    verification: { status: "PENDING", note: "", verifiedAt: null },
-    availability: { isAvailable: true },
-    rating: 0,
-    totalReviews: 0,
-    totalJobs: 0,
-  };
-
-  await user.save();
-  return ok(res, { user: user.toSafeJSON() }, 201);
-});
-
-// GET /api/v1/workers/nearby?category=&lat=&lng=&radiusKm=
-// Public. Only returns VERIFIED, active, available workers — uses Mongo
-// 2dsphere geo query instead of pulling everything and looping in JS.
-exports.getNearbyWorkers = asyncHandler(async (req, res) => {
-  const { category, lat, lng, radiusKm = 25 } = req.query;
-
-  const match = {
-    roles: "WORKER",
-    isActive: true,
-    "workerProfile.verification.status": "VERIFIED",
-    "workerProfile.availability.isAvailable": true,
-  };
-  if (category) {
-    if (!mongoose.isValidObjectId(category)) return fail(res, "Invalid category id");
-    match["workerProfile.category"] = new mongoose.Types.ObjectId(category);
-  }
-
-  let pipeline = [];
-
-  if (lat !== undefined && lng !== undefined) {
-    pipeline.push({
-      $geoNear: {
-        near: { type: "Point", coordinates: [Number(lng), Number(lat)] },
-        distanceField: "distanceMeters",
-        maxDistance: Number(radiusKm) * 1000,
-        spherical: true,
-        query: match,
-      },
-    });
-  } else {
-    pipeline.push({ $match: match });
-  }
-
-  pipeline.push({
-    $project: {
-      name: 1,
-      avatarUrl: 1,
-      address: 1,
-      location: 1,
-      workerProfile: 1,
-      distanceKm: { $round: [{ $divide: ["$distanceMeters", 1000] }, 2] },
-    },
+    photoUrl: req.file?.path || null,
+    address,
+    location: { latitude: Number(lat), longitude: Number(lng) },
   });
 
-  const workers = await User.aggregate(pipeline);
+  return ok(res, { workerProfile: profile }, 201);
+});
+
+exports.getWorkerProfile = asyncHandler(async (req, res) => {
+  const profile = await WorkerProfile.findOne({ userId: req.user.id }).populate(
+    "serviceCategory",
+    "name slug icon"
+  );
+  if (!profile) return fail(res, "Worker profile not found", 404);
+  return ok(res, { workerProfile: profile });
+});
+
+exports.updateWorkerProfile = asyncHandler(async (req, res) => {
+  const { experienceYears, description, address, latitude, longitude } = req.body;
+  const profile = await WorkerProfile.findOne({ userId: req.user.id });
+  if (!profile) return fail(res, "Worker profile not found", 404);
+
+  if (experienceYears !== undefined) profile.experienceYears = Number(experienceYears);
+  if (description !== undefined) profile.description = description;
+  if (address !== undefined) profile.address = address;
+  if (latitude !== undefined) profile.location.latitude = Number(latitude);
+  if (longitude !== undefined) profile.location.longitude = Number(longitude);
+  await profile.save();
+  return ok(res, { workerProfile: profile });
+});
+
+exports.updateWorkerPhoto = asyncHandler(async (req, res) => {
+  if (!req.file) return fail(res, "photo is required");
+  const profile = await WorkerProfile.findOneAndUpdate(
+    { userId: req.user.id },
+    { photoUrl: req.file.path },
+    { new: true }
+  );
+  if (!profile) return fail(res, "Worker profile not found", 404);
+  return ok(res, { workerProfile: profile });
+});
+
+exports.updateAvailability = asyncHandler(async (req, res) => {
+  if (typeof req.body.isAvailable !== "boolean") {
+    return fail(res, "isAvailable must be a boolean");
+  }
+  req.workerProfile.isAvailable = req.body.isAvailable;
+  await req.workerProfile.save();
+  return ok(res, { workerProfile: req.workerProfile });
+});
+
+exports.getNearbyWorkers = asyncHandler(async (req, res) => {
+  const { service, lat, lng, radiusKm = 25 } = req.query;
+  const match = { status: "approved", isAvailable: true };
+  if (service) {
+    if (!mongoose.isValidObjectId(service)) return fail(res, "Invalid category id");
+    match.serviceCategory = new mongoose.Types.ObjectId(service);
+  }
+
+  const profiles = await WorkerProfile.find(match)
+    .populate("userId", "name avatarUrl")
+    .populate("serviceCategory", "name slug icon");
+  const hasCoordinates = lat !== undefined && lng !== undefined;
+  const requestedLat = Number(lat);
+  const requestedLng = Number(lng);
+  const workers = profiles
+    .map((profile) => {
+      const worker = profile.toObject();
+      if (hasCoordinates) {
+        const latDelta = (profile.location.latitude - requestedLat) * 111;
+        const lngDelta =
+          (profile.location.longitude - requestedLng) *
+          111 *
+          Math.cos((requestedLat * Math.PI) / 180);
+        worker.distanceKm = Math.sqrt(latDelta ** 2 + lngDelta ** 2);
+      }
+      return worker;
+    })
+    .filter((worker) => !hasCoordinates || worker.distanceKm <= Number(radiusKm))
+    .sort((a, b) => (a.distanceKm || 0) - (b.distanceKm || 0));
   return ok(res, { workers });
 });
 
-// GET /api/v1/workers/:id  (public profile — no password/private data)
 exports.getWorkerById = asyncHandler(async (req, res) => {
-  const worker = await User.findOne({
-    _id: req.params.id,
-    roles: "WORKER",
-  }).populate("workerProfile.category", "name slug icon");
-
-  if (!worker) return fail(res, "Worker not found", 404);
-
-  const safe = worker.toSafeJSON();
-  return ok(res, {
-    worker: {
-      _id: safe._id,
-      name: safe.name,
-      avatarUrl: safe.avatarUrl,
-      address: safe.address,
-      location: safe.location,
-      workerProfile: safe.workerProfile,
-    },
-  });
-});
-
-// PATCH /api/v1/workers/me  (protected WORKER — own profile only, via req.user.id)
-exports.updateMyWorkerProfile = asyncHandler(async (req, res) => {
-  const { experience, description, isAvailable } = req.body;
-
-  const user = await User.findById(req.user.id);
-  if (!user?.workerProfile) return fail(res, "No worker profile found", 404);
-
-  if (experience !== undefined) user.workerProfile.experience = Number(experience);
-  if (description !== undefined) user.workerProfile.description = description;
-  if (isAvailable !== undefined) user.workerProfile.availability.isAvailable = Boolean(isAvailable);
-
-  await user.save();
-  return ok(res, { user: user.toSafeJSON() });
+  const profile = await WorkerProfile.findById(req.params.id)
+    .populate("userId", "name avatarUrl")
+    .populate("serviceCategory", "name slug icon");
+  if (!profile || profile.status !== "approved") {
+    return fail(res, "Worker not found", 404);
+  }
+  return ok(res, { workerProfile: profile });
 });

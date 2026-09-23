@@ -27,12 +27,12 @@ const run = async () => {
     process.exit(1);
   }
 
-  if (user.roles.includes("ADMIN")) {
+  if (user.role === "admin") {
     console.log(`ℹ️  ${email} is already ADMIN. No change made.`);
   } else {
-    user.roles = Array.from(new Set([...user.roles, "ADMIN"]));
+    user.role = "admin";
     await user.save();
-    console.log(`✅ ${email} is now ADMIN. Roles: ${user.roles.join(", ")}`);
+    console.log(`✅ ${email} is now ADMIN.`);
   }
 
   await mongoose.disconnect();

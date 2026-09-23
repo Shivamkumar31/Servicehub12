@@ -36,7 +36,7 @@ const { requireRole } = require("../middleware/role");
  *       201: { description: Category created }
  */
 router.get("/", ctrl.listCategories);
-router.post("/", authenticate, requireRole("ADMIN"), ctrl.createCategory);
+router.post("/", authenticate, requireRole("admin"), ctrl.createCategory);
 
 /**
  * @swagger
@@ -64,7 +64,7 @@ router.post("/", authenticate, requireRole("ADMIN"), ctrl.createCategory);
  *     responses:
  *       200: { description: Category deactivated }
  */
-router.patch("/:id", authenticate, requireRole("ADMIN"), ctrl.updateCategory);
-router.delete("/:id", authenticate, requireRole("ADMIN"), ctrl.deleteCategory);
+router.patch("/:id", authenticate, requireRole("admin"), ctrl.updateCategory);
+router.delete("/:id", authenticate, requireRole("admin"), ctrl.deleteCategory);
 
 module.exports = router;

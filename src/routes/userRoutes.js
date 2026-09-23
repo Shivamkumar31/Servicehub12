@@ -34,8 +34,10 @@ const { requireRole } = require("../middleware/role");
  *     responses:
  *       200: { description: Updated profile }
  */
-router.get("/me", authenticate, requireRole("USER", "WORKER", "ADMIN"), ctrl.getMe);
-router.patch("/me", authenticate, requireRole("USER", "WORKER", "ADMIN"), ctrl.updateMe);
+router.get("/me", authenticate, requireRole("customer", "admin"), ctrl.getMe);
+router.patch("/me", authenticate, requireRole("customer", "admin"), ctrl.updateMe);
+router.get("/profile", authenticate, requireRole("customer", "admin"), ctrl.getMe);
+router.patch("/profile", authenticate, requireRole("customer", "admin"), ctrl.updateMe);
 
 /**
  * @swagger
@@ -60,7 +62,7 @@ router.patch("/me", authenticate, requireRole("USER", "WORKER", "ADMIN"), ctrl.u
 router.patch(
   "/me/location",
   authenticate,
-  requireRole("USER", "WORKER", "ADMIN"),
+  requireRole("customer", "admin"),
   ctrl.updateMyLocation
 );
 

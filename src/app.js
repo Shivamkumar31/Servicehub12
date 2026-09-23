@@ -29,7 +29,9 @@ app.get("/health", (req, res) => res.json({ status: "ok", time: new Date().toISO
 const v1 = "/api/v1";
 app.use(`${v1}/auth`, authRoutes);
 app.use(`${v1}/users`, userRoutes);
+app.use(`${v1}/customer`, userRoutes);
 app.use(`${v1}/workers`, workerRoutes);
+app.use(`${v1}/worker`, workerRoutes);
 app.use(`${v1}/bookings`, bookingRoutes);
 app.use(`${v1}/categories`, categoryRoutes);
 app.use(`${v1}/admin`, adminRoutes);

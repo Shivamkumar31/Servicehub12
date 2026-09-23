@@ -1,35 +1,52 @@
+const WorkerProfile = require("../models/WorkerProfile");
 const User = require("../models/User");
 const { ok, fail } = require("../utils/response");
 const { asyncHandler } = require("../middleware/errorHandler");
 
-// GET /api/v1/admin/workers/pending  (protected ADMIN)
-exports.getPendingWorkers = asyncHandler(async (req, res) => {
-  const workers = await User.find({
-    roles: "WORKER",
-    "workerProfile.verification.status": "PENDING",
-  }).populate("workerProfile.category", "name");
-  return ok(res, { workers: workers.map((w) => w.toSafeJSON()) });
-});
+const WORKER_STATUSES = ["pending", "approved", "rejected", "suspended"];
 
-// PATCH /api/v1/admin/workers/:id/verify  { status: "VERIFIED" | "REJECTED", note? }
-exports.reviewWorker = asyncHandler(async (req, res) => {
-  const { status, note } = req.body;
-  if (!["VERIFIED", "REJECTED"].includes(status)) {
-    return fail(res, "status must be VERIFIED or REJECTED");
+exports.getWorkers = asyncHandler(async (req, res) => {
+  const { status } = req.query;
+  if (status && !WORKER_STATUSES.includes(status)) {
+    return fail(
+      res,
+      `Invalid status. Allowed values: ${WORKER_STATUSES.join(", ")}`
+    );
   }
 
-  const worker = await User.findOne({ _id: req.params.id, roles: "WORKER" });
-  if (!worker) return fail(res, "Worker not found", 404);
+  const filter = status ? { status } : {};
+  const workerProfiles = await WorkerProfile.find(filter)
+    .populate("userId", "name email avatarUrl isActive")
+    .populate("serviceCategory", "name slug icon")
+    .sort({ createdAt: -1 });
 
-  worker.workerProfile.verification.status = status;
-  worker.workerProfile.verification.note = note || "";
-  worker.workerProfile.verification.verifiedAt = status === "VERIFIED" ? new Date() : null;
-  await worker.save();
-
-  return ok(res, { worker: worker.toSafeJSON() });
+  return ok(res, { workerProfiles });
 });
 
-// PATCH /api/v1/admin/users/:id/suspend  (protected ADMIN)
+exports.getWorkerApplications = asyncHandler(async (req, res) => {
+  const workerProfiles = await WorkerProfile.find({ status: "pending" })
+    .populate("userId", "name email avatarUrl")
+    .populate("serviceCategory", "name slug");
+  return ok(res, { workerProfiles });
+});
+
+const updateStatus = (status) =>
+  asyncHandler(async (req, res) => {
+    const profile = await WorkerProfile.findById(req.params.id);
+    if (!profile) return fail(res, "Worker profile not found", 404);
+    profile.status = status;
+    if (status === "approved") profile.isAvailable = true;
+    if (status !== "approved") profile.isAvailable = false;
+    if (req.body.note !== undefined) profile.rejectionNote = req.body.note;
+    await profile.save();
+    return ok(res, { workerProfile: profile });
+  });
+
+exports.approveWorker = updateStatus("approved");
+exports.rejectWorker = updateStatus("rejected");
+exports.suspendWorker = updateStatus("suspended");
+exports.activateWorker = updateStatus("approved");
+
 exports.suspendUser = asyncHandler(async (req, res) => {
   const user = await User.findByIdAndUpdate(
     req.params.id,
@@ -37,5 +54,5 @@ exports.suspendUser = asyncHandler(async (req, res) => {
     { new: true }
   );
   if (!user) return fail(res, "User not found", 404);
-  return ok(res, { message: "User suspended", user: user.toSafeJSON() });
+  return ok(res, { message: "Account suspended", user: user.toSafeJSON() });
 });
