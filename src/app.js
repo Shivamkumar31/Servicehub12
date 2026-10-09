@@ -14,6 +14,7 @@ const workerRoutes = require("./routes/workerRoutes");
 const bookingRoutes = require("./routes/bookingRoutes");
 const categoryRoutes = require("./routes/categoryRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const chatRoutes = require("./routes/chatRoutes");
 
 const app = express();
 
@@ -35,6 +36,7 @@ app.use(`${v1}/worker`, workerRoutes);
 app.use(`${v1}/bookings`, bookingRoutes);
 app.use(`${v1}/categories`, categoryRoutes);
 app.use(`${v1}/admin`, adminRoutes);
+app.use(`${v1}/chat`, chatRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

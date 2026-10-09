@@ -21,4 +21,8 @@ module.exports = {
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   AUTH_RATE_LIMIT_WINDOW_MIN: Number(process.env.AUTH_RATE_LIMIT_WINDOW_MIN || 15),
   AUTH_RATE_LIMIT_MAX: Number(process.env.AUTH_RATE_LIMIT_MAX || 10),
+  CHAT_RATE_LIMIT_WINDOW_MIN: Number(process.env.CHAT_RATE_LIMIT_WINDOW_MIN || 15),
+  CHAT_RATE_LIMIT_MAX: Number(process.env.CHAT_RATE_LIMIT_MAX || 20),
+  CHAT_REQUEST_TIMEOUT_MS: Number(process.env.CHAT_REQUEST_TIMEOUT_MS || 12000),
+  GROQ_MODEL: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
 };
