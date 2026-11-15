@@ -102,7 +102,11 @@ exports.getBookingById = asyncHandler(async (req, res) => {
 
 // PATCH /api/v1/bookings/:id/status  { status }  (protected WORKER, own booking only)
 exports.updateBookingStatus = asyncHandler(async (req, res) => {
-  const { status } = req.body;
+  const requestedStatus = req.body?.status;
+  const status =
+    typeof requestedStatus === "string"
+      ? requestedStatus.trim().toUpperCase()
+      : requestedStatus;
   const booking = await Booking.findById(req.params.id);
   if (!booking) return fail(res, "Booking not found", 404);
 
