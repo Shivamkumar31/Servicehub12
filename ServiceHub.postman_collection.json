@@ -1,0 +1,277 @@
+{
+  "info": {
+    "name": "ServiceHub API v2",
+    "description": "MongoDB + JWT role-based backend. Set {{baseUrl}} = http://localhost:5000/api/v1. After login/register/otp-verify, copy the token into {{userToken}} or {{workerToken}} or {{adminToken}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api/v1" },
+    { "key": "userToken", "value": "" },
+    { "key": "workerToken", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "categoryId", "value": "" },
+    { "key": "workerId", "value": "" },
+    { "key": "bookingId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register (customer)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Shivam\",\n  \"email\": \"shivam@example.com\",\n  \"password\": \"password123\",\n  \"address\": \"Patna, Bihar\",\n  \"lat\": 25.6093,\n  \"lng\": 85.1235\n}"
+            }
+          }
+        },
+        {
+          "name": "Login (customer)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"shivam@example.com\",\n  \"password\": \"password123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Request OTP (worker/phone login)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/otp/request",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"9508280822\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Verify OTP",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/otp/verify",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"9508280822\",\n  \"otp\": \"PASTE_FROM_SERVER_CONSOLE\",\n  \"name\": \"Shivam Kumar\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Google Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/google",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idToken\": \"GOOGLE_ID_TOKEN_HERE\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Me",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Categories",
+      "item": [
+        {
+          "name": "List Categories",
+          "request": { "method": "GET", "url": "{{baseUrl}}/categories" }
+        },
+        {
+          "name": "Create Category (admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{baseUrl}}/categories",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"AC Repair\",\n  \"icon\": \"❄️\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Workers",
+      "item": [
+        {
+          "name": "Apply as Worker (multipart)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+            "url": "{{baseUrl}}/workers/apply",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "categoryId", "value": "{{categoryId}}", "type": "text" },
+                { "key": "experience", "value": "3", "type": "text" },
+                { "key": "description", "value": "Experienced plumber", "type": "text" },
+                { "key": "address", "value": "Patna, Bihar", "type": "text" },
+                { "key": "lat", "value": "25.6093", "type": "text" },
+                { "key": "lng", "value": "85.1235", "type": "text" },
+                { "key": "photo", "type": "file", "src": [] }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Nearby Workers (public)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/workers/nearby?category={{categoryId}}&lat=25.60&lng=85.12&radiusKm=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["workers", "nearby"],
+              "query": [
+                { "key": "category", "value": "{{categoryId}}" },
+                { "key": "lat", "value": "25.60" },
+                { "key": "lng", "value": "85.12" },
+                { "key": "radiusKm", "value": "50" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Worker By Id (public)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/workers/{{workerId}}" }
+        },
+        {
+          "name": "Update My Worker Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{workerToken}}" }
+            ],
+            "url": "{{baseUrl}}/workers/me",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isAvailable\": true,\n  \"description\": \"Updated bio\"\n}"
+            }
+          }
+        },
+        {
+          "name": "My Bookings (as Worker)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{workerToken}}" }],
+            "url": "{{baseUrl}}/workers/me/bookings"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bookings",
+      "item": [
+        {
+          "name": "Create Booking (customer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"workerId\": \"{{workerId}}\",\n  \"serviceDate\": \"2026-08-20\",\n  \"serviceTime\": \"14:30\",\n  \"notes\": \"Kitchen tap leaking\"\n}"
+            }
+          }
+        },
+        {
+          "name": "My Bookings (customer)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+            "url": "{{baseUrl}}/bookings/my"
+          }
+        },
+        {
+          "name": "Get Booking By Id",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+            "url": "{{baseUrl}}/bookings/{{bookingId}}"
+          }
+        },
+        {
+          "name": "Update Booking Status (worker)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{workerToken}}" }
+            ],
+            "url": "{{baseUrl}}/bookings/{{bookingId}}/status",
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"ACCEPTED\"\n}" }
+          }
+        },
+        {
+          "name": "Cancel Booking (customer)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "url": "{{baseUrl}}/bookings/{{bookingId}}/cancel",
+            "body": { "mode": "raw", "raw": "{\n  \"reason\": \"Changed my mind\"\n}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        {
+          "name": "Pending Workers",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/admin/workers/pending"
+          }
+        },
+        {
+          "name": "Verify Worker",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{baseUrl}}/admin/workers/{{workerId}}/verify",
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"VERIFIED\"\n}" }
+          }
+        },
+        {
+          "name": "Suspend User",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/admin/users/{{workerId}}/suspend"
+          }
+        }
+      ]
+    }
+  ]
+}
